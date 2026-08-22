@@ -9,6 +9,7 @@
 #define button_pin1        15
 #define button_pin2        14
 #define button_pin3        11
+#define button_pin4        10
 
 #define buzzer_pin         23
 
@@ -32,6 +33,7 @@ void setup()
     pinMode(button_pin1, INPUT_PULLUP);
     pinMode(button_pin2, INPUT_PULLUP);
     pinMode(button_pin3, INPUT_PULLUP);
+    pinMode(button_pin4, INPUT_PULLUP);
     pinMode(buzzer_pin, OUTPUT);
 
     ssdisplay.begin(SSD1306_SWITCHCAPVCC, SSD1306_DEVICE_ID);
@@ -54,6 +56,11 @@ void loop()
     else if (!digitalRead(button_pin3)) {
         tone(buzzer_pin, 4500);
         while (!digitalRead(button_pin3)) { delay(10); }
+        noTone(buzzer_pin);
+    }
+    else if (!digitalRead(button_pin4)) {
+        tone(buzzer_pin, 4800);
+        while (!digitalRead(button_pin4)) { delay(10); }
         noTone(buzzer_pin);
     }
 }
