@@ -60,12 +60,41 @@ bool DinoStage::checkCollision(uint8_t x, uint8_t y)
     return false;
 }
 
-void DinoStage::updateLevel(Display* m_display)
+uint8_t DinoStage::destroyCollidingBoxes(uint8_t x, uint8_t y)
+{
+    uint8_t destroyed = 0;
+    for (uint8_t i=0; i<BoxNumber; i++) {
+        if (!m_boxList[i].enabled)
+            continue;
+
+        Box& box = m_boxList[i];
+        uint8_t xL = x+2;
+        uint8_t xR = x+6;
+        uint8_t XL = box.x/8+1;
+        uint8_t XR = box.x/8+2;
+
+        uint8_t y1 = y+2;
+        uint8_t y2 = y+9;
+        uint8_t Y1 = Display::Height-box.y+1;
+        uint8_t Y2 = Display::Height-box.y+2;
+
+        if ((xL <= XR) && (xR >= XL) &&
+            (y1 <= Y2) && (y2 >= Y1)) {
+            box.enabled = false;
+            destroyed++;
+        }
+    }
+    return destroyed;
+}
+
+void DinoStage::updateLevel(Display* m_display, bool giant)
 {
     // if (m_frameCount % 2000) // distance 500
     //     return;
 
-    uint8_t speedLevel = (int)(m_frameCount / 1000);
+    // 巨大化中はレベルアップに必要なフレーム数が1/10になり、速度上昇が早まる
+    uint32_t levelFrames = giant ? 100 : 1000;
+    uint8_t speedLevel = (uint8_t)(m_frameCount / levelFrames);
 
     switch (speedLevel) {
     case 0:
@@ -86,14 +115,14 @@ void DinoStage::updateLevel(Display* m_display)
     default:
         m_speedPerFrame8 = 24;
     }
-    bool wb = (bool)((m_frameCount / 2000) % 2);
+    bool wb = (bool)((m_frameCount / (levelFrames * 2)) % 2);
     m_display->wbChange(wb);
 }
 
-void DinoStage::update(Display* display)
+void DinoStage::update(Display* display, bool giant)
 {
     m_frameCount++;
-    updateLevel(display);
+    updateLevel(display, giant);
     generateBox();
     updateBoxPositions(display);
     if (m_frameCount > maxFrameCount) {
@@ -124,6 +153,8 @@ void Dinosaur::initialize(Display* display)
     m_altitude = 0;
     m_onJump = false;
     m_ducking = false;
+    m_giant = false;
+    m_prevGiant = false;
     m_display = display;
     m_style = RunA;
 }
@@ -237,11 +268,24 @@ void Dinosaur::updateDisplay()
     }
 
     int16_t y = calcY(altitudeTmp);
-    m_display->putSprite(DinosaurX, y, styleToSprite(), true);
-    
+    if (m_prevGiant) {
+        int16_t yBig = y - 10;
+        if (yBig < 0) yBig = 0;
+        m_display->putSpriteBig(DinosaurX, yBig, styleToSprite(), true);
+    } else {
+        m_display->putSprite(DinosaurX, y, styleToSprite(), true);
+    }
+
     updateStyle();
     y = calcY(m_altitude);
-    m_display->putSprite(DinosaurX, y, styleToSprite(), false);
+    if (m_giant) {
+        int16_t yBig = y - 10;
+        if (yBig < 0) yBig = 0;
+        m_display->putSpriteBig(DinosaurX, yBig, styleToSprite(), false);
+    } else {
+        m_display->putSprite(DinosaurX, y, styleToSprite(), false);
+    }
+    m_prevGiant = m_giant;
 
     m_display->showNumber(Display::Width - 6*6, 0, m_distance);
     m_display->flush();
@@ -249,15 +293,21 @@ void Dinosaur::updateDisplay()
 
 void Dinosaur::update()
 {
+    // 巨大化中はスコア加算が10倍速になる。uint16_tなので65535を超えると0へラップする(意図的な挙動)
     if ((m_frameCount % 4) == 0 )
-        m_distance++;
-    if (m_distance > 60000)
-        m_distance = 60000;
+        m_distance += m_giant ? 10 : 1;
     m_frameCount++;
     checkButton();
 
-    m_stage.update(m_display);
-    if (m_stage.checkCollision(DinosaurX, calcY(m_altitude) + (m_ducking ? 4 : 0))) {
+    m_stage.update(m_display, m_giant);
+    uint8_t altitude = calcY(m_altitude) + (m_ducking ? 4 : 0);
+    if (m_giant) {
+        uint8_t destroyed = m_stage.destroyCollidingBoxes(DinosaurX, altitude);
+        if (destroyed > 0) {
+            m_distance += destroyed * SmashBonus;
+            dino_smash_sound_readed = false;
+        }
+    } else if (m_stage.checkCollision(DinosaurX, altitude)) {
         gameOver();
         m_display->clear();
         m_display->flush();
@@ -269,6 +319,8 @@ void Dinosaur::update()
 
 void Dinosaur::checkButton()
 {
+    m_giant = !digitalRead(spl_pin);
+
     if (!digitalRead(jump_pin) && !m_onJump) {
         m_velocity = 4;
         m_onJump = true;
@@ -296,10 +348,11 @@ void Dinosaur::checkButton()
         }
     }
 }
-void Dinosaur::setPin(byte jump, byte duck, byte restart){
+void Dinosaur::setPin(byte jump, byte duck, byte restart, byte giant){
     jump_pin = jump;
     duck_pin = duck;
     restart_pin = restart;
+    spl_pin = giant;
 }
 int Dinosaur::getSound(){
     if (!dino_jump_sound_readed){
@@ -311,6 +364,9 @@ int Dinosaur::getSound(){
     } else if(!dino_gameover_sound_readed){
         dino_gameover_sound_readed = true;
         return 3;
+    } else if(!dino_smash_sound_readed){
+        dino_smash_sound_readed = true;
+        return 4;
     } else {
         return 0;
     }

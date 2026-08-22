@@ -14,6 +14,7 @@
 #define select_start_pin 15
 #define left_pin         14
 #define right_pin        11
+#define spl_pin         10
 #define buzzer_pin       23
 
 Display display;
@@ -35,6 +36,7 @@ void setup()
     pinMode(select_start_pin, INPUT_PULLUP);
     pinMode(left_pin, INPUT_PULLUP);
     pinMode(right_pin, INPUT_PULLUP);
+    pinMode(spl_pin, INPUT_PULLUP);
     pinMode(buzzer_pin, OUTPUT);
     ssdisplay.begin(SSD1306_SWITCHCAPVCC, SSD1306_DEVICE_ID);
     ssdisplay.setTextColor( SSD1306_WHITE, SSD1306_BLACK );
@@ -150,7 +152,7 @@ void loop()
 void dino_play(){
     display.initialize(SSD1306_DEVICE_ID);
     dinosaur.initialize(&display);
-    dinosaur.setPin(left_pin, right_pin, select_start_pin);
+    dinosaur.setPin(left_pin, right_pin, select_start_pin, spl_pin);
     display.clear(true);
     display.flush();
     delay(10);
@@ -198,6 +200,13 @@ void sound_manager(int sound_no){
                 noTone(buzzer_pin);
                 delay(50);
             }
+            break;
+        case 4:
+            tone(buzzer_pin, 150);
+            delay(40);
+            tone(buzzer_pin, 90);
+            delay(40);
+            noTone(buzzer_pin);
             break;
     }
 }

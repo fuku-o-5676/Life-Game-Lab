@@ -159,7 +159,27 @@ void Display::putSprite(uint8_t x, uint8_t y, uint8_t* sprite, bool reset)
     }
 }
 
-void Display::showNumber(uint8_t x, uint8_t y, int16_t number)
+void Display::putSpriteBig(uint8_t x, uint8_t y, uint8_t* sprite, bool reset)
+{
+    uint8_t x_number = sprite[0] / 8 + ((sprite[0] % 8) ? 1 : 0);
+    uint8_t index = 2;
+    for (uint8_t sy=0; sy<sprite[1]; sy++) {
+        for (uint8_t sx=0; sx<x_number; sx++) {
+            for (uint8_t bit=0; bit<8; bit++) {
+                bool clearPixel = !(sprite[index] & (0x80 >> bit)) || reset;
+                uint8_t px = x + (sx*8 + bit)*2;
+                uint8_t py = y + sy*2;
+                setPixel(px,     py,     clearPixel);
+                setPixel(px + 1, py,     clearPixel);
+                setPixel(px,     py + 1, clearPixel);
+                setPixel(px + 1, py + 1, clearPixel);
+            }
+            index++;
+        }
+    }
+}
+
+void Display::showNumber(uint8_t x, uint8_t y, uint16_t number)
 {
     for (int16_t base = 10000; base >= 1; base /= 10) {
         uint8_t num = number / base;

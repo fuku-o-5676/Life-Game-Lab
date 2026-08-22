@@ -31,8 +31,9 @@ public:
     void clear(bool on=false);
     void setPixel(uint8_t x, uint8_t y, bool reset=false);
     void putSprite(uint8_t x, uint8_t y, uint8_t* sprite, bool reset=false);
+    void putSpriteBig(uint8_t x, uint8_t y, uint8_t* sprite, bool reset=false);
 
-    void showNumber(uint8_t x, uint8_t y, int16_t number);
+    void showNumber(uint8_t x, uint8_t y, uint16_t number);
 
     void wbChange(bool iswbinvert=false);
     void flush();
