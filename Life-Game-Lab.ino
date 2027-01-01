@@ -6,15 +6,19 @@
 #include "charKatakana.h"
 #include "picoPwmAudio.h"
 #include "village.h"
+#include "tetris.h"   // 2027-01-01 追加: 落ちものパズル「Tsumiki」
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <EEPROM.h>
 
 #define SSD1306_DEVICE_ID 0x3c
-#define select_start_pin 15
-#define left_pin         14
+#define select_start_pin 10
+#define left_pin         15
 #define right_pin        11
 #define buzzer_pin       23
+// 2027-01-01 追加: Tsumikiは「左移動・右移動・落下・回転」の4ボタンが必要なため10番を追加
+// (左=left_pin, 右=right_pin, 回転=select_start_pin, 落下=drop_pin)
+#define drop_pin         14
 
 Display display;
 Dinosaur dinosaur;
@@ -24,6 +28,7 @@ Adafruit_SSD1306 ssdisplay(128, 64, &Wire);
 PicoPwmAudio audio;
 Village village;
 charKatakana kana;
+Tetris tetris;
 
 void setup()
 {
@@ -35,6 +40,7 @@ void setup()
     pinMode(select_start_pin, INPUT_PULLUP);
     pinMode(left_pin, INPUT_PULLUP);
     pinMode(right_pin, INPUT_PULLUP);
+    pinMode(drop_pin, INPUT_PULLUP);
     pinMode(buzzer_pin, OUTPUT);
     ssdisplay.begin(SSD1306_SWITCHCAPVCC, SSD1306_DEVICE_ID);
     ssdisplay.setTextColor( SSD1306_WHITE, SSD1306_BLACK );
@@ -58,6 +64,7 @@ void setup()
     if (!digitalRead(select_start_pin)){
         EEPROM.write(0, 0);
         EEPROM.write(1, 0);
+        Tetris::clearSave(); // Tsumikiの最高スコアもDinoと一緒にリセット
         EEPROM.commit();
     }
     if (!digitalRead(left_pin)){
@@ -73,17 +80,19 @@ void setup()
     // 2 = キッチンタイマー
     // 3 = grow_up
     // 4 = 感染症シミュレータ
+    // 5 = Tsumiki (落ちものパズル)
     int gameNo = 0;
     uint8_t maxDino = EEPROM.read(0);
     uint8_t maxDino2 = EEPROM.read(1);
     uint16_t maxScore = (maxDino << 8) | maxDino2;
+    uint32_t maxTsumiki = Tetris::loadBest();
     // メニュー
     while(digitalRead(select_start_pin)){
         if (!digitalRead(left_pin)){
             buzzer();
-            if (gameNo < 4){
+            if (gameNo < 5){
                 gameNo++;
-            } else if(gameNo == 4){
+            } else if(gameNo == 5){
                 gameNo = 0;
             }
             while(!digitalRead(left_pin) || !digitalRead(right_pin)){};
@@ -92,7 +101,7 @@ void setup()
             if (gameNo > 0){
                 gameNo--;
             } else if(gameNo == 0){
-                gameNo = 4;
+                gameNo = 5;
             }
             while(!digitalRead(left_pin) || !digitalRead(right_pin)){};
         }
@@ -121,6 +130,13 @@ void setup()
             }
         } else if(gameNo == 4){
             ssdisplay.print("Kansen");
+        } else if(gameNo == 5){
+            ssdisplay.print("Tsumiki");
+            ssdisplay.setCursor(0, 30);
+            ssdisplay.setTextSize(2);
+            ssdisplay.print("maxScore:");
+            ssdisplay.setCursor(0,50);
+            ssdisplay.print(String(maxTsumiki));
         }
         ssdisplay.display();
     }
@@ -139,6 +155,8 @@ void setup()
         petGame();
     } else if(gameNo == 4){
         doKansen();
+    } else if(gameNo == 5){
+        doTetris();
     }
 }
 
@@ -174,6 +192,10 @@ void petGame(){
 
 void doKansen(){
     village.play(buzzer_pin, select_start_pin, left_pin, right_pin, &ssdisplay);
+}
+
+void doTetris(){
+    tetris.play(select_start_pin, left_pin, right_pin, drop_pin, &ssdisplay);
 }
 
 void sound_manager(int sound_no){
@@ -419,5 +441,6 @@ void setup1(){
 }
 void loop1(){
     updateAudioCore1();
+    updateTetrisAudioCore1(); // 2027-01-01 追加: TsumikiのBGM・効果音 (未起動時は何もしない)
     delay(1);
 }
